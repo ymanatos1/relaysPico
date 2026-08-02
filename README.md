@@ -29,6 +29,7 @@ The Pico remains the authoritative controller whenever it is available. The brow
 - [Electrical Safety](#electrical-safety)
 - [Current Limitations](#current-limitations)
 - [Roadmap](#roadmap)
+- [Architecture Comparison with a Reference Irrigation Controller](#architecture-comparison-with-a-reference-irrigation-controller)
 - [Detailed Documentation](#detailed-documentation)
 
 ## Project Overview
@@ -810,6 +811,50 @@ Potential future work includes:
 - I²C or SPI relay expansion.
 
 These are not part of the current tested baseline.
+
+## Architecture Comparison with a Reference Irrigation Controller
+
+During the design of RelayHub, an existing Raspberry Pi Pico irrigation controller was
+reviewed in detail to identify architectural strengths, weaknesses, operational risks,
+and ideas worth adopting.
+
+The review compares the two projects from multiple perspectives, including:
+
+- overall architecture;
+- scheduler design;
+- time and timezone handling;
+- persistence;
+- REST API design;
+- browser architecture;
+- memory usage;
+- unattended operation;
+- reliability;
+- extensibility;
+- long-term maintenance.
+
+The document also contains engineering recommendations that influenced RelayHub's design, including:
+
+- configurable hardware watchdog support;
+- formal controller startup sequence;
+- periodic NTP re-synchronization;
+- controller health monitoring;
+- runtime diagnostics;
+- optional relay activation sequencing;
+- long-duration soak testing.
+
+Conversely, it explains why RelayHub intentionally avoids several design choices found in the reference implementation, such as:
+
+- monolithic architecture;
+- fixed timezone offsets;
+- GET requests for state-changing operations;
+- server-side HTML generation;
+- non-persistent configuration;
+- exact-minute scheduler triggering.
+
+For the complete engineering review, see:
+
+**📄 [Comparative Architecture Study](docs/Comparative-Architecture-Study.md)**
+
 
 ## Detailed Documentation
 
