@@ -2,14 +2,7 @@
 
 const MAX_RELAYS = 22;
 const TOTAL_RELAYS = 22;
-
 let PICO_AVAILABLE = false;
-
-if (TOTAL_RELAYS < 1 || TOTAL_RELAYS > MAX_RELAYS) {
-    throw new Error(
-        "TOTAL_RELAYS must be between 1 and MAX_RELAYS"
-    );
-}
 
 const relays = Array.from(
     { length: TOTAL_RELAYS },
@@ -34,12 +27,8 @@ relays[19].title = "Door control";
 relays[20].title = "Gate control";
 
 /*
- * Every set explicitly defines its initial scheduler configuration.
- *
- * days use JavaScript weekday numbers:
- * 0 = Sunday, 1 = Monday, ... 6 = Saturday.
- *
- * An empty days array means that the set has no active schedule.
+ * These values are local-preview defaults. When a Pico is available,
+ * scheduler.js replaces them with GET /api/scheduler results.
  */
 const applications = [
     {
@@ -158,18 +147,42 @@ const applications = [
 
 window.RELAY_UI_CONFIG = {
     title: "Pico Relay Controller",
-
     maxRelays: MAX_RELAYS,
     totalRelays: TOTAL_RELAYS,
-
     pollingIntervalMs: 2500,
-    connectionTimeoutMs: 1500,
+    connectionTimeoutMs: 2000,
 
-    schedulerIntervalMs: 30000,
-    schedulerStorageKey: "pico-relay-controller-scheduler-v2",
+    /*
+     * Maximum number of browser log entries retained in memory.
+     * Newest entries are displayed first.
+     */
+    maxLogEntries: 500,
 
+    /*
+     * Used only while the Pico is unavailable.
+     * When the Pico is online, scheduling is performed by Python.
+     */
+    localSchedulerIntervalMs: 30000,
+    localSchedulerStorageKey:
+        "pico-relay-controller-local-scheduler-v1",
+
+    /*
+     * Last valid scheduler configuration read from the Pico.
+     * Used as the preferred browser-failover configuration.
+     */
+    picoSchedulerCacheStorageKey:
+        "pico-relay-controller-pico-scheduler-cache-v1",
     relays,
     applications,
+    scheduler: {
+        enabled: true,
+        intervalSeconds: 30,
+        utcOffsetMinutes:
+            -new Date().getTimezoneOffset(),
+        timeValid: false,
+        timeSynchronized: false,
+        dateTime: null
+    },
 
     get picoAvailable() {
         return PICO_AVAILABLE;

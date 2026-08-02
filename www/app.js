@@ -11,20 +11,6 @@
         config.relays.map(relay => [relay.number, relay])
     );
 
-    const setMap = new Map();
-
-    for (const application of config.applications) {
-        for (const set of application.sets) {
-            setMap.set(
-                RelayScheduler.getSetKey(
-                    application.id,
-                    set.id
-                ),
-                { application, set }
-            );
-        }
-    }
-
     const weekdays = [
         { number: 1, shortName: "Mon", name: "Monday" },
         { number: 2, shortName: "Tue", name: "Tuesday" },
@@ -64,6 +50,20 @@
 
     let pollingRequestInProgress = false;
 
+    function getSet(
+        applicationId,
+        setId
+    ) {
+        const application =
+            config.applications.find(
+                item => item.id === applicationId
+            );
+
+        return application?.sets.find(
+            item => item.id === setId
+        );
+    }
+
     function escapeHtml(value) {
         return String(value)
             .replaceAll("&", "&amp;")
@@ -90,28 +90,6 @@
 
         for (const application of config.applications) {
             for (const set of application.sets) {
-                if (typeof set.enabled !== "boolean") {
-                    throw new Error(
-                        `Set ${set.id} must define enabled`
-                    );
-                }
-
-                if (
-                    !set.scheduler ||
-                    !Array.isArray(set.scheduler.days) ||
-                    !/^([01]\d|2[0-3]):[0-5]\d$/.test(
-                        set.scheduler.startTime
-                    ) ||
-                    !Number.isInteger(
-                        set.scheduler.durationMinutes
-                    ) ||
-                    set.scheduler.durationMinutes < 1
-                ) {
-                    throw new Error(
-                        `Set ${set.id} has invalid scheduler configuration`
-                    );
-                }
-
                 for (const relayNumber of set.relayNumbers) {
                     if (!relayMap.has(relayNumber)) {
                         throw new Error(
@@ -131,436 +109,10 @@
         }
     }
 
-    function render() {
-        tabsElement.innerHTML = "";
-        tabContentElement.innerHTML = "";
-
-        config.applications.forEach((application, index) => {
-            const active = index === 0;
-
-            tabsElement.insertAdjacentHTML(
-                "beforeend",
-                `
-                <li class="nav-item" role="presentation">
-                    <button
-                        class="nav-link ${active ? "active" : ""}"
-                        data-bs-toggle="tab"
-                        data-bs-target="#panel-${escapeHtml(application.id)}"
-                        type="button"
-                        role="tab">
-                        ${escapeHtml(application.name)}
-                    </button>
-                </li>
-                `
-            );
-
-            const setsHtml = application.sets
-                .map(set => createSetHtml(application, set))
-                .join("");
-
-            tabContentElement.insertAdjacentHTML(
-                "beforeend",
-                `
-                <section
-                    class="tab-pane fade ${active ? "show active" : ""}"
-                    id="panel-${escapeHtml(application.id)}"
-                    role="tabpanel">
-
-                    <h2 class="h4 mb-3">
-                        ${escapeHtml(application.name)}
-                    </h2>
-
-                    ${setsHtml}
-
-                    <section class="controller-state-section mt-4">
-                        <div
-                            class="d-flex justify-content-between
-                                   align-items-center mb-3">
-
-                            <div>
-                                <h3 class="h5 mb-1">
-                                    Complete Controller State
-                                </h3>
-
-                                <p class="text-body-secondary small mb-0">
-                                    ${
-                                        config.picoAvailable
-                                            ? "Latest state read from the Pico."
-                                            : "Local browser state; Pico is not available."
-                                    }
-                                </p>
-                            </div>
-
-                            <button
-                                type="button"
-                                class="btn btn-outline-primary btn-sm"
-                                data-action="refresh">
-                                Refresh now
-                            </button>
-                        </div>
-
-                        ${createGroupedControllerStateHtml()}
-                    </section>
-                </section>
-                `
-            );
-        });
-    }
-
-    function createSetHtml(application, set) {
-        const setKey = RelayScheduler.getSetKey(
-            application.id,
-            set.id
-        );
-
-        const controls = set.relayNumbers
-            .map(relayNumber => {
-                const relay = relayMap.get(relayNumber);
-                const id =
-                    `relay-${application.id}-${set.id}-${relay.number}`;
-
-                return `
-                    <div class="relay-control">
-                        <div class="form-check form-switch">
-                            <input
-                                class="form-check-input relay-checkbox"
-                                type="checkbox"
-                                role="switch"
-                                id="${escapeHtml(id)}"
-                                data-relay-number="${relay.number}"
-                                data-set-key="${escapeHtml(setKey)}"
-                                ${set.enabled ? "" : "disabled"}>
-
-                            <label
-                                class="form-check-label"
-                                for="${escapeHtml(id)}">
-
-                                <span class="relay-number">
-                                    #${relay.number}
-                                </span>
-
-                                <span class="relay-title">
-                                    ${escapeHtml(relay.title)}
-                                </span>
-                            </label>
-                        </div>
-                    </div>
-                `;
-            })
-            .join("");
-
-        const weekdayControls = weekdays
-            .map(day => {
-                const id =
-                    `schedule-day-${application.id}-${set.id}-${day.number}`;
-
-                return `
-                    <div class="form-check form-check-inline weekday-check">
-                        <input
-                            class="form-check-input scheduler-day"
-                            type="checkbox"
-                            id="${escapeHtml(id)}"
-                            data-set-key="${escapeHtml(setKey)}"
-                            data-weekday="${day.number}"
-                            ${set.scheduler.days.includes(day.number)
-                                ? "checked"
-                                : ""}>
-
-                        <label
-                            class="form-check-label"
-                            for="${escapeHtml(id)}"
-                            title="${escapeHtml(day.name)}">
-                            ${escapeHtml(day.shortName)}
-                        </label>
-                    </div>
-                `;
-            })
-            .join("");
-
-        return `
-            <article
-                class="card relay-set-card mb-3"
-                data-set-card-key="${escapeHtml(setKey)}">
-
-                <div
-                    class="card-header d-flex flex-wrap
-                           justify-content-between align-items-center gap-2">
-
-                    <strong>${escapeHtml(set.name)}</strong>
-
-                    <div class="form-check form-switch mb-0">
-                        <input
-                            class="form-check-input set-enabled-checkbox"
-                            type="checkbox"
-                            role="switch"
-                            id="set-enabled-${escapeHtml(application.id)}-${escapeHtml(set.id)}"
-                            data-set-key="${escapeHtml(setKey)}"
-                            ${set.enabled ? "checked" : ""}>
-
-                        <label
-                            class="form-check-label"
-                            for="set-enabled-${escapeHtml(application.id)}-${escapeHtml(set.id)}">
-                            Enabled
-                        </label>
-                    </div>
-                </div>
-
-                <div class="card-body">
-                    <div class="d-flex flex-wrap gap-4 mb-4">
-                        ${controls}
-                    </div>
-
-                    <section class="set-scheduler border-top pt-3">
-                        <div
-                            class="d-flex flex-wrap justify-content-between
-                                   align-items-center gap-2 mb-3">
-
-                            <h4 class="h6 mb-0">Set Scheduler</h4>
-
-                            <span
-                                class="badge rounded-pill text-bg-secondary"
-                                data-scheduler-status="${escapeHtml(setKey)}">
-                                Not scheduled
-                            </span>
-                        </div>
-
-                        <div class="row g-3 align-items-end">
-                            <div class="col-12 col-xl-6">
-                                <label class="form-label d-block">
-                                    Days of week
-                                </label>
-
-                                <div class="weekday-container">
-                                    ${weekdayControls}
-                                </div>
-                            </div>
-
-                            <div class="col-6 col-md-4 col-xl-3">
-                                <label class="form-label">
-                                    Start time
-                                </label>
-
-                                <input
-                                    class="form-control scheduler-start-time"
-                                    type="time"
-                                    data-set-key="${escapeHtml(setKey)}"
-                                    value="${escapeHtml(set.scheduler.startTime)}">
-                            </div>
-
-                            <div class="col-6 col-md-4 col-xl-3">
-                                <label class="form-label">
-                                    ON duration (minutes)
-                                </label>
-
-                                <input
-                                    class="form-control scheduler-duration"
-                                    type="number"
-                                    min="1"
-                                    step="1"
-                                    data-set-key="${escapeHtml(setKey)}"
-                                    value="${set.scheduler.durationMinutes}">
-                            </div>
-                        </div>
-                    </section>
-                </div>
-            </article>
-        `;
-    }
-
-    function createGroupedControllerStateHtml() {
-        return `
-            <div class="controller-state-applications">
-                ${
-                    config.applications
-                        .map(application => {
-                            const setGroups = application.sets
-                                .map(set => {
-                                    const indicators = set.relayNumbers
-                                        .map(relayNumber => `
-                                            <div
-                                                class="controller-state-item state-off"
-                                                data-state-relay-number="${relayNumber}">
-
-                                                <span class="controller-state-number">
-                                                    ${relayNumber}
-                                                </span>
-
-                                                <span class="controller-state-value">
-                                                    OFF
-                                                </span>
-                                            </div>
-                                        `)
-                                        .join("");
-
-                                    return `
-                                        <div class="controller-state-set-group">
-                                            <div class="controller-state-set-title">
-                                                ${escapeHtml(set.name)}
-                                            </div>
-
-                                            <div class="controller-state-set-indicators">
-                                                ${indicators}
-                                            </div>
-                                        </div>
-                                    `;
-                                })
-                                .join("");
-
-                            return `
-                                <article class="card controller-state-application-card">
-                                    <div class="card-header controller-state-application-header">
-                                        ${escapeHtml(application.name)}
-                                    </div>
-
-                                    <div class="card-body">
-                                        <div class="controller-state-sets-row">
-                                            ${setGroups}
-                                        </div>
-                                    </div>
-                                </article>
-                            `;
-                        })
-                        .join("")
-                }
-            </div>
-        `;
-    }
-
-    function updateUi() {
-        document.querySelectorAll(".relay-checkbox")
-            .forEach(checkbox => {
-                const relay = relayMap.get(
-                    Number(checkbox.dataset.relayNumber)
-                );
-
-                const entry = setMap.get(
-                    checkbox.dataset.setKey
-                );
-
-                checkbox.checked = relay.state;
-                checkbox.disabled = !entry.set.enabled;
-            });
-
-        document.querySelectorAll("[data-state-relay-number]")
-            .forEach(item => {
-                const relay = relayMap.get(
-                    Number(item.dataset.stateRelayNumber)
-                );
-
-                item.classList.toggle("state-on", relay.state);
-                item.classList.toggle("state-off", !relay.state);
-
-                item.querySelector(
-                    ".controller-state-value"
-                ).textContent = relay.state ? "ON" : "OFF";
-            });
-
-        updateSchedulerBadges();
-    }
-
-    function updateSchedulerBadges() {
-        const now = new Date();
-
-        for (const [setKey, entry] of setMap.entries()) {
-            const badge = document.querySelector(
-                `[data-scheduler-status="${CSS.escape(setKey)}"]`
-            );
-
-            if (!badge) {
-                continue;
-            }
-
-            if (!entry.set.enabled) {
-                badge.textContent = "Disabled";
-                badge.className =
-                    "badge rounded-pill text-bg-secondary";
-                continue;
-            }
-
-            if (entry.set.scheduler.days.length === 0) {
-                badge.textContent = "No days selected";
-                badge.className =
-                    "badge rounded-pill text-bg-secondary";
-                continue;
-            }
-
-            const scheduledOn =
-                RelayScheduler.shouldSetBeOn(
-                    entry.set,
-                    now
-                );
-
-            badge.textContent =
-                scheduledOn ? "Scheduled ON" : "Scheduled OFF";
-
-            badge.className =
-                "badge rounded-pill " +
-                (scheduledOn
-                    ? "text-bg-success"
-                    : "text-bg-light");
-        }
-    }
-
-    function updateControllerStatus() {
-        if (config.picoAvailable) {
-            statusElement.textContent = "Controller online";
-            statusElement.className =
-                "badge rounded-pill text-bg-success";
-        } else {
-            statusElement.textContent = "Local preview";
-            statusElement.className =
-                "badge rounded-pill text-bg-warning";
-        }
-    }
-
-    function updateSchedulerControlButtons() {
-        const running = RelayScheduler.isRunning();
-
-        schedulerStartButton.disabled = running;
-        schedulerStopButton.disabled = !running;
-
-        schedulerStartButton.className =
-            "btn " +
-            (running
-                ? "btn-success active"
-                : "btn-outline-success");
-
-        schedulerStopButton.className =
-            "btn " +
-            (running
-                ? "btn-outline-secondary"
-                : "btn-secondary active");
-
-        schedulerStartButton.textContent =
-            running
-                ? "Scheduler running"
-                : "Start scheduler";
-
-        schedulerStopButton.textContent =
-            running
-                ? "Stop scheduler"
-                : "Scheduler stopped";
-
-        schedulerStartButton.setAttribute(
-            "aria-pressed",
-            running ? "true" : "false"
-        );
-
-        schedulerStopButton.setAttribute(
-            "aria-pressed",
-            running ? "false" : "true"
-        );
-    }
-
-    function showMessage(message, type = "danger") {
-        messageAreaElement.innerHTML = `
-            <div class="alert alert-${escapeHtml(type)}" role="alert">
-                ${escapeHtml(message)}
-            </div>
-        `;
-    }
-
-    async function fetchWithTimeout(url, options = {}) {
+    async function fetchWithTimeout(
+        url,
+        options = {}
+    ) {
         const controller = new AbortController();
 
         const timeoutId = window.setTimeout(
@@ -578,47 +130,145 @@
         }
     }
 
+    async function apiJson(
+        url,
+        {
+            method = "GET",
+            body = undefined
+        } = {}
+    ) {
+        const options = {
+            method,
+            cache: "no-store",
+            headers: {}
+        };
+
+        if (body !== undefined) {
+            options.headers["Content-Type"] =
+                "application/json";
+
+            options.body = JSON.stringify(body);
+        }
+
+        const startedAt = performance.now();
+
+        RelayHub.logService.verbose(
+            "PicoApi",
+            `${method} ${url}`
+        );
+
+        let response;
+
+        try {
+            response = await fetchWithTimeout(
+                url,
+                options
+            );
+        } catch (error) {
+            RelayHub.logService.error(
+                "PicoApi",
+                `${method} ${url} failed: ${error.message}`
+            );
+            throw error;
+        }
+
+        const elapsed =
+            Math.round(performance.now() - startedAt);
+
+        if (elapsed > 1500) {
+            RelayHub.logService.warning(
+                "PicoApi",
+                `${method} ${url} took ${elapsed} ms`
+            );
+        }
+
+        let result = null;
+
+        try {
+            result = await response.json();
+        } catch {
+            result = null;
+        }
+
+        if (!response.ok) {
+            const message =
+                result?.error ??
+                `HTTP ${response.status}`;
+
+            RelayHub.logService.error(
+                "PicoApi",
+                `${method} ${url}: ${message}`
+            );
+
+            throw new Error(message);
+        }
+
+        RelayHub.logService.verbose(
+            "PicoApi",
+            `${method} ${url} completed`
+        );
+
+        return result;
+    }
+
     async function checkPicoAvailability() {
+        RelayHub.logService.verbose(
+            "Controller",
+            "Checking Pico availability"
+        );
+
         if (isLocalFilePreview) {
             config.picoAvailable = false;
             return false;
         }
 
         try {
-            const response = await fetchWithTimeout(
-                "/api/relays",
-                {
-                    method: "GET",
-                    cache: "no-store"
-                }
+            const result = await apiJson(
+                "/api/relays"
             );
-
-            if (!response.ok) {
-                config.picoAvailable = false;
-                return false;
-            }
-
-            const result = await response.json();
 
             const valid =
                 Array.isArray(result.states) &&
-                result.states.length === config.totalRelays;
+                result.states.length ===
+                    config.totalRelays;
 
             config.picoAvailable = valid;
 
             if (valid) {
-                applyControllerStates(result.states);
+                RelayHub.logService.verbose(
+                    "Controller",
+                    `Pico available; received ${result.states.length} relay states`
+                );
+
+                RelayHub.controllerManager.setMode(
+                    RelayHub.ControllerMode.CONNECTED,
+                    "Pico API is reachable"
+                );
+                applyRelayStates(result.states);
             }
 
             return valid;
 
-        } catch {
+        } catch (error) {
             config.picoAvailable = false;
+
+            const cached =
+                localStorage.getItem(
+                    config.picoSchedulerCacheStorageKey
+                );
+
+            RelayHub.controllerManager.setMode(
+                cached
+                    ? RelayHub.ControllerMode.FAILOVER
+                    : RelayHub.ControllerMode.PREVIEW,
+                error?.message || "Pico is unavailable"
+            );
+
             return false;
         }
     }
 
-    function applyControllerStates(states) {
+    function applyRelayStates(states) {
         states.forEach((state, relayNumber) => {
             relayMap.get(relayNumber).state =
                 Boolean(state);
@@ -627,343 +277,1069 @@
 
     async function readAllRelayStates() {
         if (!config.picoAvailable) {
+            RelayHub.logService.verbose(
+                "RelayService",
+                "Using browser-local relay states"
+            );
             updateUi();
-            updateControllerStatus();
-            return config.relays.map(relay => relay.state);
+            return config.relays.map(
+                relay => relay.state
+            );
         }
 
-        const response = await fetchWithTimeout(
-            "/api/relays",
-            {
-                method: "GET",
-                cache: "no-store"
-            }
+        const result = await apiJson(
+            "/api/relays"
         );
-
-        if (!response.ok) {
-            config.picoAvailable = false;
-            throw new Error(`HTTP ${response.status}`);
-        }
-
-        const result = await response.json();
 
         if (
             !Array.isArray(result.states) ||
-            result.states.length !== config.totalRelays
+            result.states.length !==
+                config.totalRelays
         ) {
-            config.picoAvailable = false;
-            throw new Error("Invalid controller response");
+            throw new Error(
+                "Invalid controller response"
+            );
         }
 
-        applyControllerStates(result.states);
+        applyRelayStates(result.states);
+
+        const onCount = result.states.filter(Boolean).length;
+
+        RelayHub.logService.verbose(
+            "RelayService",
+            `Synchronized ${result.states.length} relays from Pico; ${onCount} ON`
+        );
+
         updateUi();
-        updateControllerStatus();
 
         return result.states;
     }
 
-    async function writeRelayState(relayNumber, state) {
+    async function writeRelayState(
+        relayNumber,
+        state
+    ) {
         if (!config.picoAvailable) {
-            relayMap.get(relayNumber).state = state;
+            relayMap.get(relayNumber).state =
+                state;
+
+            RelayHub.logService.verbose(
+                "RelayService",
+                `Local relay ${relayNumber} -> ${state ? "ON" : "OFF"}`
+            );
+
             updateUi();
-            updateControllerStatus();
             return;
         }
 
-        const response = await fetchWithTimeout(
+        RelayHub.logService.verbose(
+            "RelayService",
+            `Requesting Pico relay ${relayNumber} -> ${state ? "ON" : "OFF"}`
+        );
+
+        const result = await apiJson(
             `/api/relays/${relayNumber}`,
             {
                 method: "PUT",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({ state })
+                body: { state }
             }
         );
-
-        const result = await response.json();
-
-        if (!response.ok) {
-            config.picoAvailable = false;
-
-            throw new Error(
-                result?.error ?? `HTTP ${response.status}`
-            );
-        }
 
         relayMap.get(relayNumber).state =
             result.state;
 
+        RelayHub.logService.verbose(
+            "RelayService",
+            `Relay ${relayNumber} -> ` +
+            (result.state ? "ON" : "OFF")
+        );
+
         updateUi();
+    }
+
+    function render() {
+        tabsElement.innerHTML = "";
+        tabContentElement.innerHTML = "";
+
+        config.applications.forEach(
+            (application, index) => {
+                const active = index === 0;
+
+                tabsElement.insertAdjacentHTML(
+                    "beforeend",
+                    createTabHtml(
+                        application,
+                        active
+                    )
+                );
+
+                tabContentElement.insertAdjacentHTML(
+                    "beforeend",
+                    createPanelHtml(
+                        application,
+                        active
+                    )
+                );
+            }
+        );
+    }
+
+    function createTabHtml(
+        application,
+        active
+    ) {
+        return `
+            <li class="nav-item" role="presentation">
+                <button
+                    class="nav-link ${active ? "active" : ""}"
+                    data-bs-toggle="tab"
+                    data-bs-target="#panel-${escapeHtml(application.id)}"
+                    type="button"
+                    role="tab">
+                    ${escapeHtml(application.name)}
+                </button>
+            </li>
+        `;
+    }
+
+    function createPanelHtml(
+        application,
+        active
+    ) {
+        const setsHtml = application.sets
+            .map(set =>
+                createSetHtml(application, set)
+            )
+            .join("");
+
+        return `
+            <section
+                class="tab-pane fade ${active ? "show active" : ""}"
+                id="panel-${escapeHtml(application.id)}"
+                role="tabpanel">
+
+                <h2 class="h4 mb-3">
+                    ${escapeHtml(application.name)}
+                </h2>
+
+                ${setsHtml}
+
+                <section class="controller-state-section mt-4">
+                    <div
+                        class="d-flex justify-content-between
+                               align-items-center mb-3">
+
+                        <div>
+                            <h3 class="h5 mb-1">
+                                Complete Controller State
+                            </h3>
+
+                            <p class="text-body-secondary small mb-0">
+                                ${
+                                    config.picoAvailable
+                                        ? "Latest state read from the Pico."
+                                        : "Local browser state; Pico is not available."
+                                }
+                            </p>
+                        </div>
+
+                        <button
+                            type="button"
+                            class="btn btn-outline-primary btn-sm"
+                            data-action="refresh">
+                            Refresh now
+                        </button>
+                    </div>
+
+                    ${createControllerStateCards()}
+                </section>
+            </section>
+        `;
+    }
+
+    function createSetHtml(application, set) {
+        const relayControls = set.relayNumbers
+            .map(relayNumber => {
+                const relay = relayMap.get(relayNumber);
+
+                return `
+                    <div class="relay-control">
+                        <div class="form-check form-switch">
+                            <input
+                                class="form-check-input relay-checkbox"
+                                type="checkbox"
+                                role="switch"
+                                data-application-id="${escapeHtml(application.id)}"
+                                data-set-id="${escapeHtml(set.id)}"
+                                data-relay-number="${relay.number}"
+                                ${set.enabled ? "" : "disabled"}>
+
+                            <label class="form-check-label">
+                                <span class="relay-number">
+                                    #${relay.number}
+                                </span>
+
+                                <span class="relay-title">
+                                    ${escapeHtml(relay.title)}
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+                `;
+            })
+            .join("");
+
+        const dayControls = weekdays
+            .map(day => `
+                <div class="form-check form-check-inline weekday-check">
+                    <input
+                        class="form-check-input scheduler-day"
+                        type="checkbox"
+                        data-application-id="${escapeHtml(application.id)}"
+                        data-set-id="${escapeHtml(set.id)}"
+                        data-weekday="${day.number}"
+                        ${set.scheduler.days.includes(day.number)
+                            ? "checked"
+                            : ""}>
+
+                    <label
+                        class="form-check-label"
+                        title="${escapeHtml(day.name)}">
+                        ${escapeHtml(day.shortName)}
+                    </label>
+                </div>
+            `)
+            .join("");
+
+        return `
+            <article
+                class="card relay-set-card mb-3 ${set.enabled ? "" : "set-disabled"}"
+                data-set-card
+                data-application-id="${escapeHtml(application.id)}"
+                data-set-id="${escapeHtml(set.id)}">
+
+                <div
+                    class="card-header d-flex flex-wrap
+                           justify-content-between align-items-center gap-2">
+
+                    <strong>${escapeHtml(set.name)}</strong>
+
+                    <div class="form-check form-switch mb-0">
+                        <input
+                            class="form-check-input set-enabled-checkbox"
+                            type="checkbox"
+                            role="switch"
+                            data-application-id="${escapeHtml(application.id)}"
+                            data-set-id="${escapeHtml(set.id)}"
+                            ${set.enabled ? "checked" : ""}>
+
+                        <label class="form-check-label">
+                            Enabled
+                        </label>
+                    </div>
+                </div>
+
+                <div
+                    class="card-body"
+                    data-set-body
+                    ${set.enabled ? "" : "hidden"}>
+
+                    <div class="d-flex flex-wrap gap-4 mb-4">
+                        ${relayControls}
+                    </div>
+
+                    <section class="set-scheduler border-top pt-3">
+                        <div
+                            class="d-flex flex-wrap justify-content-between
+                                   align-items-center gap-2 mb-3">
+
+                            <h4 class="h6 mb-0">
+                                Pico Scheduler
+                            </h4>
+
+                            <span
+                                class="badge rounded-pill text-bg-secondary"
+                                data-scheduler-status="${escapeHtml(application.id)}::${escapeHtml(set.id)}">
+                                Not scheduled
+                            </span>
+                        </div>
+
+                        <div class="row g-3 align-items-end">
+                            <div class="col-12 col-xl-6">
+                                <label class="form-label d-block">
+                                    Days of week
+                                </label>
+
+                                <div class="weekday-container">
+                                    ${dayControls}
+                                </div>
+                            </div>
+
+                            <div class="col-6 col-md-4 col-xl-3">
+                                <label class="form-label">
+                                    Start time
+                                </label>
+
+                                <input
+                                    class="form-control scheduler-start-time"
+                                    type="time"
+                                    data-application-id="${escapeHtml(application.id)}"
+                                    data-set-id="${escapeHtml(set.id)}"
+                                    value="${escapeHtml(set.scheduler.startTime)}">
+                            </div>
+
+                            <div class="col-6 col-md-4 col-xl-3">
+                                <label class="form-label">
+                                    ON duration (minutes)
+                                </label>
+
+                                <input
+                                    class="form-control scheduler-duration"
+                                    type="number"
+                                    min="1"
+                                    max="10080"
+                                    step="1"
+                                    data-application-id="${escapeHtml(application.id)}"
+                                    data-set-id="${escapeHtml(set.id)}"
+                                    value="${set.scheduler.durationMinutes}">
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </article>
+        `;
+    }
+
+    function createControllerStateCards() {
+        return `
+            <div class="controller-state-applications">
+                ${
+                    config.applications
+                        .map(application => {
+                            const setRows =
+                                application.sets
+                                    .map(set => {
+                                        const indicators =
+                                            set.relayNumbers
+                                                .map(relayNumber => `
+                                                    <div
+                                                        class="controller-state-item state-off"
+                                                        data-state-relay-number="${relayNumber}">
+
+                                                        <span class="controller-state-number">
+                                                            ${relayNumber}
+                                                        </span>
+
+                                                        <span class="controller-state-value">
+                                                            OFF
+                                                        </span>
+                                                    </div>
+                                                `)
+                                                .join("");
+
+                                        return `
+                                            <div
+                                                class="controller-state-set-group ${set.enabled ? "" : "controller-state-set-disabled"}"
+                                                data-controller-state-set
+                                                data-application-id="${escapeHtml(application.id)}"
+                                                data-set-id="${escapeHtml(set.id)}">
+
+                                                <div class="controller-state-set-title">
+                                                    <span>
+                                                        ${escapeHtml(set.name)}
+                                                    </span>
+
+                                                    <span
+                                                        class="controller-state-disabled-label"
+                                                        ${set.enabled ? "hidden" : ""}>
+                                                        Disabled
+                                                    </span>
+                                                </div>
+
+                                                <div class="controller-state-set-indicators">
+                                                    ${indicators}
+                                                </div>
+                                            </div>
+                                        `;
+                                    })
+                                    .join("");
+
+                            return `
+                                <article class="card controller-state-application-card">
+                                    <div class="card-header controller-state-application-header">
+                                        ${escapeHtml(application.name)}
+                                    </div>
+
+                                    <div class="card-body">
+                                        <div class="controller-state-sets-row">
+                                            ${setRows}
+                                        </div>
+                                    </div>
+                                </article>
+                            `;
+                        })
+                        .join("")
+                }
+            </div>
+        `;
+    }
+
+    function updateUi() {
+        document.querySelectorAll(
+            ".relay-checkbox"
+        ).forEach(checkbox => {
+            const relay = relayMap.get(
+                Number(checkbox.dataset.relayNumber)
+            );
+
+            const set = getSet(
+                checkbox.dataset.applicationId,
+                checkbox.dataset.setId
+            );
+
+            checkbox.checked = relay.state;
+            checkbox.disabled = !set.enabled;
+        });
+
+        document.querySelectorAll(
+            "[data-set-card]"
+        ).forEach(card => {
+            const set = getSet(
+                card.dataset.applicationId,
+                card.dataset.setId
+            );
+
+            const body = card.querySelector(
+                "[data-set-body]"
+            );
+
+            card.classList.toggle(
+                "set-disabled",
+                !set.enabled
+            );
+
+            if (body) {
+                body.hidden = !set.enabled;
+            }
+        });
+
+        document.querySelectorAll(
+            "[data-controller-state-set]"
+        ).forEach(group => {
+            const set = getSet(
+                group.dataset.applicationId,
+                group.dataset.setId
+            );
+
+            group.classList.toggle(
+                "controller-state-set-disabled",
+                !set.enabled
+            );
+
+            const label = group.querySelector(
+                ".controller-state-disabled-label"
+            );
+
+            if (label) {
+                label.hidden = set.enabled;
+            }
+        });
+
+        document.querySelectorAll(
+            "[data-state-relay-number]"
+        ).forEach(item => {
+            const relay = relayMap.get(
+                Number(
+                    item.dataset.stateRelayNumber
+                )
+            );
+
+            item.classList.toggle(
+                "state-on",
+                relay.state
+            );
+
+            item.classList.toggle(
+                "state-off",
+                !relay.state
+            );
+
+            item.querySelector(
+                ".controller-state-value"
+            ).textContent =
+                relay.state ? "ON" : "OFF";
+        });
+
+        updateSchedulerBadges();
+        updateSchedulerButtons();
         updateControllerStatus();
     }
 
-    async function turnOffAllRelays() {
-        allOffButton.disabled = true;
+    function updateSchedulerBadges() {
+        for (const application of config.applications) {
+            for (const set of application.sets) {
+                const badge = document.querySelector(
+                    `[data-scheduler-status="${CSS.escape(
+                        `${application.id}::${set.id}`
+                    )}"]`
+                );
 
-        try {
-            if (!config.picoAvailable) {
-                await checkPicoAvailability();
-            }
+                if (!badge) {
+                    continue;
+                }
 
-            await readAllRelayStates();
+                if (!set.enabled) {
+                    badge.textContent = "Disabled";
+                    badge.className =
+                        "badge rounded-pill text-bg-secondary";
+                } else if (
+                    set.scheduler.days.length === 0
+                ) {
+                    badge.textContent =
+                        "No days selected";
 
-            for (const relay of config.relays) {
-                if (relay.state) {
-                    await writeRelayState(
-                        relay.number,
-                        false
-                    );
+                    badge.className =
+                        "badge rounded-pill text-bg-secondary";
+                } else if (
+                    set.scheduler.scheduledState
+                ) {
+                    badge.textContent =
+                        "Scheduled ON";
+
+                    badge.className =
+                        "badge rounded-pill text-bg-success";
+                } else {
+                    badge.textContent =
+                        "Scheduled OFF";
+
+                    badge.className =
+                        "badge rounded-pill text-bg-light";
                 }
             }
-
-            showMessage(
-                "All relays have been turned OFF.",
-                "success"
-            );
-        } catch (error) {
-            showMessage(
-                `Could not turn off every relay: ${error.message}`,
-                "warning"
-            );
-        } finally {
-            allOffButton.disabled = false;
         }
     }
 
-    document.addEventListener("change", async event => {
-        const setEnabled = event.target.closest(
-            ".set-enabled-checkbox"
-        );
+    function updateSchedulerButtons() {
+        const running =
+            RelaySchedulerClient.isRunning();
 
-        if (setEnabled) {
-            const entry =
-                setMap.get(setEnabled.dataset.setKey);
+        const mode =
+            RelaySchedulerClient.executionMode();
 
-            entry.set.enabled = setEnabled.checked;
+        schedulerStartButton.disabled = running;
+        schedulerStopButton.disabled = !running;
 
-            RelayScheduler.saveSettings();
-            updateUi();
-
-            /*
-             * Check every relay immediately after an enabled-state change.
-             */
-            await RelayScheduler.runNow();
-            return;
+        if (running && mode === "pico") {
+            schedulerStartButton.textContent =
+                "Pico scheduler running";
+        } else if (
+            running &&
+            mode === "browser"
+        ) {
+            schedulerStartButton.textContent =
+                "Browser scheduler running";
+        } else {
+            schedulerStartButton.textContent =
+                "Start scheduler";
         }
 
-        const schedulerDay = event.target.closest(
-            ".scheduler-day"
+        schedulerStartButton.className =
+            "btn " +
+            (running
+                ? "btn-success active"
+                : "btn-outline-success");
+
+        schedulerStopButton.textContent =
+            running
+                ? "Stop scheduler"
+                : "Scheduler stopped";
+
+        schedulerStopButton.className =
+            "btn " +
+            (running
+                ? "btn-outline-secondary"
+                : "btn-secondary active");
+    }
+
+    function updateControllerStatus() {
+        if (config.picoAvailable) {
+            const timeSuffix =
+                config.scheduler.timeValid
+                    ? ""
+                    : " / time not set";
+
+            statusElement.textContent =
+                "Controller online" + timeSuffix;
+
+            statusElement.className =
+                "badge rounded-pill " +
+                (
+                    config.scheduler.timeValid
+                        ? "text-bg-success"
+                        : "text-bg-warning"
+                );
+        } else {
+            statusElement.textContent =
+                "Local preview";
+
+            statusElement.className =
+                "badge rounded-pill text-bg-warning";
+        }
+
+        RelayHub.statusBar.render();
+    }
+
+    function showMessage(
+        message,
+        type = "danger"
+    ) {
+        messageAreaElement.innerHTML = `
+            <div
+                class="alert alert-${escapeHtml(type)}"
+                role="alert">
+                ${escapeHtml(message)}
+            </div>
+        `;
+
+        if (type === "danger") {
+            RelayHub.logService.error(
+                "Application",
+                message
+            );
+        } else if (type === "warning") {
+            RelayHub.logService.warning(
+                "Application",
+                message
+            );
+        } else {
+            RelayHub.logService.verbose(
+                "Application",
+                message
+            );
+        }
+    }
+
+    async function updateSetFromInput(
+        element,
+        values
+    ) {
+        const applicationId =
+            element.dataset.applicationId;
+
+        const setId =
+            element.dataset.setId;
+
+        const set = getSet(
+            applicationId,
+            setId
         );
 
-        if (schedulerDay) {
-            const entry =
-                setMap.get(schedulerDay.dataset.setKey);
+        Object.assign(
+            set.scheduler,
+            values.scheduler ?? {}
+        );
 
-            const day =
-                Number(schedulerDay.dataset.weekday);
+        if ("enabled" in values) {
+            set.enabled = values.enabled;
+        }
 
-            const days =
-                new Set(entry.set.scheduler.days);
+        RelaySchedulerClient.saveLocalSettings();
 
-            if (schedulerDay.checked) {
-                days.add(day);
-            } else {
-                days.delete(day);
+        await RelaySchedulerClient.updateSet(
+            applicationId,
+            setId,
+            {
+                enabled: set.enabled,
+                days: [...set.scheduler.days],
+                startTime:
+                    set.scheduler.startTime,
+                durationMinutes:
+                    set.scheduler.durationMinutes
             }
-
-            entry.set.scheduler.days =
-                [...days].sort();
-
-            RelayScheduler.saveSettings();
-            updateSchedulerBadges();
-
-            await RelayScheduler.runNow();
-            return;
-        }
-
-        const schedulerStart = event.target.closest(
-            ".scheduler-start-time"
         );
 
-        if (schedulerStart) {
-            const entry =
-                setMap.get(schedulerStart.dataset.setKey);
+        await readAllRelayStates();
+        updateUi();
+    }
 
-            entry.set.scheduler.startTime =
-                schedulerStart.value;
+    document.addEventListener(
+        "change",
+        async event => {
+            try {
+                const enabled =
+                    event.target.closest(
+                        ".set-enabled-checkbox"
+                    );
 
-            RelayScheduler.saveSettings();
-            updateSchedulerBadges();
+                if (enabled) {
+                    const set = getSet(
+                        enabled.dataset.applicationId,
+                        enabled.dataset.setId
+                    );
 
-            await RelayScheduler.runNow();
-            return;
-        }
+                    RelayHub.logService.verbose(
+                        "SchedulerService",
+                        `${set.name} ${enabled.checked ? "enabled and expanded" : "disabled and collapsed"}`
+                    );
 
-        const schedulerDuration = event.target.closest(
-            ".scheduler-duration"
-        );
+                    await updateSetFromInput(
+                        enabled,
+                        {
+                            enabled:
+                                enabled.checked
+                        }
+                    );
+                    return;
+                }
 
-        if (schedulerDuration) {
-            const entry =
-                setMap.get(
-                    schedulerDuration.dataset.setKey
+                const day =
+                    event.target.closest(
+                        ".scheduler-day"
+                    );
+
+                if (day) {
+                    const set = getSet(
+                        day.dataset.applicationId,
+                        day.dataset.setId
+                    );
+
+                    const dayNumber =
+                        Number(day.dataset.weekday);
+
+                    const values =
+                        new Set(
+                            set.scheduler.days
+                        );
+
+                    if (day.checked) {
+                        values.add(dayNumber);
+                    } else {
+                        values.delete(dayNumber);
+                    }
+
+                    set.scheduler.days =
+                        [...values].sort();
+
+                    await updateSetFromInput(
+                        day,
+                        {
+                            scheduler: {
+                                days:
+                                    set.scheduler.days
+                            }
+                        }
+                    );
+                    return;
+                }
+
+                const start =
+                    event.target.closest(
+                        ".scheduler-start-time"
+                    );
+
+                if (start) {
+                    await updateSetFromInput(
+                        start,
+                        {
+                            scheduler: {
+                                startTime:
+                                    start.value
+                            }
+                        }
+                    );
+                    return;
+                }
+
+                const duration =
+                    event.target.closest(
+                        ".scheduler-duration"
+                    );
+
+                if (duration) {
+                    const value =
+                        Number(duration.value);
+
+                    if (
+                        !Number.isInteger(value) ||
+                        value < 1
+                    ) {
+                        throw new Error(
+                            "Duration must be a positive integer"
+                        );
+                    }
+
+                    await updateSetFromInput(
+                        duration,
+                        {
+                            scheduler: {
+                                durationMinutes:
+                                    value
+                            }
+                        }
+                    );
+                    return;
+                }
+
+                const relayCheckbox =
+                    event.target.closest(
+                        ".relay-checkbox"
+                    );
+
+                if (relayCheckbox) {
+                    await writeRelayState(
+                        Number(
+                            relayCheckbox.dataset
+                                .relayNumber
+                        ),
+                        relayCheckbox.checked
+                    );
+                }
+
+            } catch (error) {
+                showMessage(
+                    error.message,
+                    "warning"
                 );
 
-            const duration =
-                Number(schedulerDuration.value);
+                await RelaySchedulerClient.load()
+                    .catch(() => {});
 
-            if (
-                Number.isInteger(duration) &&
-                duration >= 1
-            ) {
-                entry.set.scheduler.durationMinutes =
-                    duration;
-
-                RelayScheduler.saveSettings();
-                updateSchedulerBadges();
-
-                /*
-                 * This immediate full scheduler cycle fixes the case where
-                 * the start time has already passed and duration is changed.
-                 */
-                await RelayScheduler.runNow();
+                render();
+                updateUi();
             }
-            return;
         }
+    );
 
-        const relayCheckbox = event.target.closest(
-            ".relay-checkbox"
-        );
+    document.addEventListener(
+        "click",
+        async event => {
+            const refresh =
+                event.target.closest(
+                    '[data-action="refresh"]'
+                );
 
-        if (!relayCheckbox) {
-            return;
-        }
-
-        const entry =
-            setMap.get(relayCheckbox.dataset.setKey);
-
-        if (!entry.set.enabled) {
-            updateUi();
-            return;
-        }
-
-        const relayNumber = Number(
-            relayCheckbox.dataset.relayNumber
-        );
-
-        const relay = relayMap.get(relayNumber);
-        const previousState = relay.state;
-
-        relayCheckbox.disabled = true;
-
-        try {
-            await writeRelayState(
-                relayNumber,
-                relayCheckbox.checked
-            );
-        } catch (error) {
-            relay.state = previousState;
-            updateUi();
-            updateControllerStatus();
-
-            showMessage(
-                `Relay update failed: ${error.message}`,
-                "warning"
-            );
-        } finally {
-            relayCheckbox.disabled = !entry.set.enabled;
-        }
-    });
-
-    document.addEventListener("click", async event => {
-        const refreshButton = event.target.closest(
-            '[data-action="refresh"]'
-        );
-
-        if (!refreshButton) {
-            return;
-        }
-
-        refreshButton.disabled = true;
-
-        try {
-            if (!config.picoAvailable) {
-                await checkPicoAvailability();
+            if (!refresh) {
+                return;
             }
 
-            await readAllRelayStates();
-            await RelayScheduler.runNow();
+            refresh.disabled = true;
 
-        } catch (error) {
-            config.picoAvailable = false;
-            updateControllerStatus();
+            try {
+                if (!config.picoAvailable) {
+                    await checkPicoAvailability();
+                }
 
-            showMessage(
-                `Pico is not available. ${error.message}`,
-                "warning"
-            );
-        } finally {
-            refreshButton.disabled = false;
+                await RelaySchedulerClient.load();
+                await readAllRelayStates();
+                render();
+                updateUi();
+
+                RelayHub.logService.verbose(
+                    "PollingService",
+                    `Synchronization cycle completed in ${Math.round(
+                        performance.now() - pollStartedAt
+                    )} ms`
+                );
+
+            } catch (error) {
+                showMessage(
+                    error.message,
+                    "warning"
+                );
+            } finally {
+                refresh.disabled = false;
+            }
         }
-    });
+    );
 
     schedulerStartButton.addEventListener(
         "click",
         async () => {
-            if (RelayScheduler.isRunning()) {
-                return;
+            try {
+                RelayHub.logService.verbose(
+                    "SchedulerService",
+                    "Start scheduler requested"
+                );
+
+                await RelaySchedulerClient
+                    .setEnabled(true);
+
+                RelaySchedulerClient
+                    .useCorrectExecutionMode();
+
+                await RelaySchedulerClient.runNow();
+
+                render();
+                updateUi();
+
+                const mode =
+                    RelaySchedulerClient.executionMode();
+
+                showMessage(
+                    mode === "pico"
+                        ? "Pico scheduler started."
+                        : "Browser fallback scheduler started.",
+                    "success"
+                );
+            } catch (error) {
+                showMessage(
+                    error.message,
+                    "warning"
+                );
             }
-
-            RelayScheduler.start();
-            updateSchedulerControlButtons();
-
-            showMessage(
-                "Scheduler started.",
-                "success"
-            );
         }
     );
 
     schedulerStopButton.addEventListener(
         "click",
-        () => {
-            if (!RelayScheduler.isRunning()) {
-                return;
+        async () => {
+            try {
+                RelayHub.logService.verbose(
+                    "SchedulerService",
+                    "Stop scheduler requested"
+                );
+
+                await RelaySchedulerClient
+                    .setEnabled(false);
+
+                RelaySchedulerClient
+                    .useCorrectExecutionMode();
+
+                updateUi();
+
+                showMessage(
+                    config.picoAvailable
+                        ? "Pico scheduler stopped. Current relay states were left unchanged."
+                        : "Browser fallback scheduler stopped. Current local relay states were left unchanged.",
+                    "warning"
+                );
+            } catch (error) {
+                showMessage(
+                    error.message,
+                    "warning"
+                );
             }
-
-            RelayScheduler.stop();
-            updateSchedulerControlButtons();
-
-            showMessage(
-                "Scheduler stopped. Manual relay controls remain available.",
-                "warning"
-            );
         }
     );
 
     allOffButton.addEventListener(
         "click",
-        turnOffAllRelays
+        async () => {
+            allOffButton.disabled = true;
+
+            try {
+                RelayHub.logService.verbose(
+                    "RelayService",
+                    "Turn OFF all relays requested"
+                );
+
+                await readAllRelayStates();
+
+                for (const relay of config.relays) {
+                    if (relay.state) {
+                        await writeRelayState(
+                            relay.number,
+                            false
+                        );
+                    }
+                }
+
+                showMessage(
+                    "All relays have been turned OFF. Stop the scheduler first if they must remain OFF.",
+                    "success"
+                );
+            } catch (error) {
+                showMessage(
+                    error.message,
+                    "warning"
+                );
+            } finally {
+                allOffButton.disabled = false;
+            }
+        }
     );
 
     async function pollController() {
-        if (
-            config.picoAvailable &&
-            !pollingRequestInProgress
-        ) {
+        if (!pollingRequestInProgress) {
             pollingRequestInProgress = true;
 
+            const pollStartedAt = performance.now();
+
+            RelayHub.logService.verbose(
+                "PollingService",
+                config.picoAvailable
+                    ? "Starting Pico synchronization cycle"
+                    : "Starting Pico reconnection check"
+            );
+
             try {
-                await readAllRelayStates();
+                if (!config.picoAvailable) {
+                    const reconnected =
+                        await checkPicoAvailability();
+
+                    if (reconnected) {
+                        /*
+                         * The Pico is authoritative whenever available.
+                         * Stop browser scheduling and load server state.
+                         */
+                        RelaySchedulerClient
+                            .useCorrectExecutionMode();
+
+                        await RelaySchedulerClient.load();
+                        await readAllRelayStates();
+
+                        if (
+                            !config.scheduler.timeValid
+                        ) {
+                            await RelaySchedulerClient
+                                .synchronizeTimeFromBrowser();
+
+                            await RelaySchedulerClient.load();
+                        }
+
+                        render();
+                    }
+                } else {
+                    /*
+                     * Frequent synchronization is required because another
+                     * browser may change relay state or scheduler settings.
+                     */
+                    await Promise.all([
+                        readAllRelayStates(),
+                        RelaySchedulerClient.load()
+                    ]);
+                }
+
+                RelaySchedulerClient
+                    .useCorrectExecutionMode();
+
+                updateUi();
+
+                RelayHub.logService.verbose(
+                    "PollingService",
+                    `Synchronization cycle completed in ${Math.round(
+                        performance.now() - pollStartedAt
+                    )} ms`
+                );
+
             } catch (error) {
                 config.picoAvailable = false;
+
+                /*
+                 * Continue scheduling locally after communication failure.
+                 */
+                RelaySchedulerClient
+                    .prepareBrowserFailover();
+
                 updateControllerStatus();
+                updateSchedulerButtons();
 
                 console.warn(
-                    "Pico polling stopped:",
+                    "Controller synchronization failed; " +
+                    "browser scheduler fallback is active:",
                     error
                 );
+
             } finally {
                 pollingRequestInProgress = false;
             }
@@ -976,47 +1352,92 @@
     }
 
     async function start() {
+        RelayHub.logView.initialize();
+
+        RelayHub.statusBar.initialize(
+            document.getElementById(
+                "timezone-notice"
+            ),
+            config
+        );
+
+        RelayHub.logService.verbose(
+            "Application",
+            "RelayHub browser application starting"
+        );
+
         validateConfiguration();
 
-        RelayScheduler.initialize({
+        RelaySchedulerClient.initialize({
             config,
             relayMap,
-            checkPicoAvailability,
+            apiJson,
             readAllRelayStates,
             writeRelayState,
-            updateUi,
-            updateControllerStatus
+            updateUi
         });
 
-        titleElement.textContent = config.title;
+        titleElement.textContent =
+            config.title;
 
-        if (isLocalFilePreview) {
-            config.picoAvailable = false;
+        await checkPicoAvailability();
+
+        if (!config.picoAvailable) {
+            const cached =
+                localStorage.getItem(
+                    config.picoSchedulerCacheStorageKey
+                );
+
+            RelayHub.controllerManager.setMode(
+                cached
+                    ? RelayHub.ControllerMode.FAILOVER
+                    : RelayHub.ControllerMode.PREVIEW,
+                cached
+                    ? "Using cached Pico configuration"
+                    : "No cached Pico configuration"
+            );
+        }
+
+        if (config.picoAvailable) {
+            await RelaySchedulerClient.load();
+
+            if (!config.scheduler.timeValid) {
+                await RelaySchedulerClient
+                    .synchronizeTimeFromBrowser();
+
+                await RelaySchedulerClient.load();
+            }
+        }
+
+        if (config.picoAvailable) {
+            RelaySchedulerClient
+                .useCorrectExecutionMode();
         } else {
-            statusElement.textContent =
-                "Checking controller...";
-
-            await checkPicoAvailability();
+            RelaySchedulerClient
+                .prepareBrowserFailover();
         }
 
         render();
         updateUi();
-        updateControllerStatus();
 
         if (!config.picoAvailable) {
             showMessage(
-                "Pico is not available. The page is running in local preview mode.",
+                "Pico is not available. The browser scheduler is running as the fallback scheduler while this page remains open.",
                 "info"
+            );
+        } else if (!config.scheduler.timeValid) {
+            showMessage(
+                "The Pico clock is not valid. Scheduling is paused until time is synchronized.",
+                "warning"
             );
         }
 
-        pollController();
+        RelayHub.logService.verbose(
+            "Application",
+            "Startup completed"
+        );
 
-        /*
-         * The scheduler starts in the running state by default.
-         */
-        RelayScheduler.start();
-        updateSchedulerControlButtons();
+        pollController();
     }
 
     start().catch(error => {
@@ -1024,7 +1445,7 @@
         updateControllerStatus();
 
         showMessage(
-            `Configuration or startup error: ${error.message}`
+            `Startup error: ${error.message}`
         );
     });
 })();

@@ -23,6 +23,10 @@ body {
     font-weight: 500;
 }
 
+.all-relays-off-button {
+    margin-left: 1.75rem;
+}
+
 .relay-set-card {
     border-color: var(--relay-border);
 }
@@ -83,7 +87,9 @@ body {
 
 .controller-state-application-card {
     border-color: #cfd8e3;
-    box-shadow: 0 0.125rem 0.35rem rgba(0, 0, 0, 0.05);
+    box-shadow:
+        0 0.125rem 0.35rem
+        rgba(0, 0, 0, 0.05);
 }
 
 .controller-state-application-header {
@@ -95,10 +101,6 @@ body {
     font-weight: 700;
 }
 
-/*
- * Each application owns one row.
- * Its sets remain beside each other and are separated visually.
- */
 .controller-state-sets-row {
     display: flex;
     flex-direction: column;
@@ -106,10 +108,6 @@ body {
     gap: 1.25rem;
 }
 
-/*
- * Each set starts on its own line inside the application card.
- * The relays belonging to that set remain on a single horizontal line.
- */
 .controller-state-set-group {
     width: 100%;
 }
@@ -133,6 +131,7 @@ body {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    min-width: 88px;
     min-height: 42px;
     padding: 0.55rem 0.7rem;
     border: 1px solid var(--relay-border);
@@ -146,6 +145,7 @@ body {
 }
 
 .controller-state-value {
+    margin-left: 0.8rem;
     font-size: 0.75rem;
     font-weight: 700;
 }
@@ -170,36 +170,9 @@ body {
     color: var(--relay-on);
 }
 
-@media (max-width: 576px) {
-    .relay-control {
-        width: 100%;
-        min-width: 0;
-    }
-
-    .controller-state-grid {
-        grid-template-columns:
-            repeat(4, minmax(0, 1fr));
-    }
-}
-
-
 #scheduler-start-button,
 #scheduler-stop-button {
     min-width: 150px;
-}
-
-@media (max-width: 576px) {
-    #scheduler-start-button,
-    #scheduler-stop-button,
-    #all-relays-off-button {
-        min-width: 0;
-        flex: 1 1 auto;
-    }
-}
-
-
-.all-relays-off-button {
-    margin-left: 1.75rem;
 }
 
 @media (max-width: 576px) {
@@ -207,8 +180,16 @@ body {
         margin-left: 0;
     }
 
-    .controller-state-set-group {
-        min-width: 100%;
+    .relay-control {
+        width: 100%;
+        min-width: 0;
+    }
+
+    #scheduler-start-button,
+    #scheduler-stop-button,
+    #all-relays-off-button {
+        min-width: 0;
+        flex: 1 1 auto;
     }
 
     .controller-state-set-indicators {
@@ -216,9 +197,309 @@ body {
     }
 }
 
-
 @media (max-width: 420px) {
     .controller-state-applications {
         grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+
+.time-notice {
+    padding: 0.65rem 1rem;
+    border-bottom: 1px solid transparent;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.time-notice.connected {
+    color: #084298;
+    background: #cfe2ff;
+    border-color: #b6d4fe;
+}
+
+.time-notice.failover {
+    color: #664d03;
+    background: #fff3cd;
+    border-color: #ffecb5;
+}
+
+.time-notice.preview {
+    color: #055160;
+    background: #cff4fc;
+    border-color: #b6effb;
+}
+
+.system-log {
+    position: sticky;
+    bottom: 0;
+    z-index: 1020;
+    border-top: 1px solid #495057;
+    background: #111820;
+    color: #e9ecef;
+    box-shadow: 0 -0.25rem 0.75rem rgba(0, 0, 0, 0.16);
+}
+
+.system-log-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.75rem;
+    background: #202b36;
+}
+
+.system-log-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.system-log-controls button {
+    border: 1px solid #6c757d;
+    border-radius: 0.3rem;
+    padding: 0.2rem 0.55rem;
+    background: transparent;
+    color: #f8f9fa;
+    font-size: 0.78rem;
+}
+
+.system-log-controls button.inactive {
+    opacity: 0.35;
+}
+
+.log-filter.verbose {
+    border-color: #198754;
+}
+
+.log-filter.warning {
+    border-color: #fd7e14;
+}
+
+.log-filter.error {
+    border-color: #dc3545;
+}
+
+.system-log-body {
+    max-height: 190px;
+    overflow-y: auto;
+}
+
+#system-log-entries {
+    min-height: 65px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 0.78rem;
+}
+
+.log-entry {
+    display: grid;
+    grid-template-columns: 70px 72px 130px 1fr;
+    gap: 0.55rem;
+    padding: 0.25rem 0.65rem;
+    border-left: 4px solid;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.log-verbose {
+    border-left-color: #198754;
+    color: #75d6a1;
+}
+
+.log-warning {
+    border-left-color: #fd7e14;
+    color: #ffb36b;
+}
+
+.log-error {
+    border-left-color: #dc3545;
+    color: #ff7b87;
+}
+
+.log-time,
+.log-level,
+.log-source {
+    white-space: nowrap;
+}
+
+.log-message {
+    color: inherit;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+    .log-entry {
+        grid-template-columns: 62px 65px 1fr;
+    }
+
+    .log-source {
+        display: none;
+    }
+}
+
+
+/* Disabled set: keep only header/title and Enabled switch visible. */
+.relay-set-card.set-disabled {
+    border-color: #ced4da;
+    background: #f8f9fa;
+}
+
+.relay-set-card.set-disabled .card-header {
+    color: #6c757d;
+    background: #e9ecef;
+}
+
+.relay-set-card [data-set-body][hidden] {
+    display: none !important;
+}
+
+/* Complete Controller State: retain the set row but show it as disabled. */
+.controller-state-set-disabled {
+    opacity: 0.58;
+}
+
+.controller-state-set-disabled .controller-state-set-title {
+    color: #6c757d;
+}
+
+.controller-state-set-disabled .controller-state-set-indicators {
+    filter: grayscale(1);
+}
+
+.controller-state-set-disabled .controller-state-item {
+    border-color: #ced4da;
+    border-left-color: #adb5bd;
+    background: #f1f3f5;
+    color: #6c757d;
+}
+
+.controller-state-set-disabled .controller-state-value {
+    color: #6c757d !important;
+}
+
+.controller-state-set-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.controller-state-disabled-label {
+    padding: 0.12rem 0.45rem;
+    border-radius: 999px;
+    background: #e9ecef;
+    color: #6c757d;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+
+/*
+ * Full-height page layout:
+ * the main application area grows as needed, while the System Log extends
+ * from the end of the application content to the bottom of the browser
+ * viewport when the page content is shorter than the viewport.
+ */
+html,
+body {
+    min-height: 100%;
+}
+
+body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+body > main {
+    flex: 1 0 auto;
+}
+
+/*
+ * The log remains at the bottom of the normal document flow.
+ * Its body expands to use the available viewport space, with a practical
+ * minimum height, but no splitter, resizing, search, export, or other
+ * additional console features.
+ */
+.system-log {
+    position: static;
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 220px;
+}
+
+.system-log-body {
+    flex: 1 1 auto;
+    min-height: 160px;
+    max-height: none;
+    overflow-y: auto;
+}
+
+
+/*
+ * Dynamic System Log sizing.
+ *
+ * The document is a vertical flex layout. Header, timezone notice and main
+ * content consume their natural height. The log then grows into all remaining
+ * viewport space. Collapsing or expanding a relay set changes main's natural
+ * height, and the browser recalculates the log height automatically.
+ *
+ * If the application content leaves insufficient viewport space, the log keeps
+ * its minimum height and the page becomes vertically scrollable.
+ */
+body {
+    min-height: 100dvh;
+}
+
+body > main {
+    flex: 0 0 auto;
+}
+
+.system-log {
+    flex: 1 0 220px;
+    min-height: 220px;
+}
+
+.system-log-body {
+    flex: 1 1 auto;
+    min-height: 160px;
+    max-height: none;
+    overflow-y: auto;
+}
+
+/* Ensure hidden set bodies contribute no layout height. */
+.relay-set-card [data-set-body][hidden] {
+    display: none !important;
+}
+
+
+/*
+ * Newest-first System Log.
+ * Severity is communicated through row colour and left border, so the
+ * VERBOSE/WARNING/ERROR text column is no longer rendered.
+ */
+.log-entry {
+    grid-template-columns: 70px 140px minmax(0, 1fr);
+}
+
+.log-entry:first-child {
+    box-shadow:
+        inset 0 -1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.log-entry:first-child::after {
+    content: "";
+    position: absolute;
+}
+
+@media (max-width: 700px) {
+    .log-entry {
+        grid-template-columns: 62px minmax(0, 1fr);
+    }
+
+    .log-source {
+        display: none;
     }
 }
