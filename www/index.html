@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Relay Controller</title>
+
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+        rel="stylesheet">
+
+    <link href="./styles.css" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-dark bg-primary shadow-sm">
+        <div class="container-fluid px-3 px-lg-4">
+            <span id="application-title" class="navbar-brand mb-0 h1">
+                Relay Controller
+            </span>
+
+            <span
+                id="controller-status"
+                class="badge rounded-pill text-bg-secondary">
+                Connecting...
+            </span>
+        </div>
+    </nav>
+
+    <main class="container-fluid py-4 px-3 px-lg-4">
+        <div id="message-area" class="mb-3" aria-live="polite"></div>
+
+        <div
+            class="d-flex flex-wrap justify-content-end
+                   align-items-center gap-2 mb-3">
+
+            <div
+                class="btn-group"
+                role="group"
+                aria-label="Scheduler control">
+
+                <button
+                    id="scheduler-start-button"
+                    type="button"
+                    class="btn btn-success active"
+                    aria-pressed="true">
+                    Scheduler running
+                </button>
+
+                <button
+                    id="scheduler-stop-button"
+                    type="button"
+                    class="btn btn-outline-secondary"
+                    aria-pressed="false">
+                    Stop scheduler
+                </button>
+            </div>
+
+            <button
+                id="all-relays-off-button"
+                type="button"
+                class="btn btn-danger all-relays-off-button">
+                Turn OFF all relays
+            </button>
+        </div>
+
+        <ul
+            id="application-tabs"
+            class="nav nav-tabs flex-nowrap overflow-auto"
+            role="tablist">
+        </ul>
+
+        <div
+            id="application-tab-content"
+            class="tab-content border border-top-0 rounded-bottom bg-white p-3 p-lg-4 shadow-sm">
+        </div>
+    </main>
+
+    <script
+        src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js">
+    </script>
+
+    <script src="./config.js"></script>
+    <script src="./scheduler.js"></script>
+    <script src="./app.js"></script>
+</body>
+</html>

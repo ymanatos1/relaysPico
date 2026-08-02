@@ -1,0 +1,224 @@
+:root {
+    --relay-on: #198754;
+    --relay-off: #6c757d;
+    --relay-border: #dee2e6;
+    --page-background: #f4f7fb;
+}
+
+html,
+body {
+    min-height: 100%;
+}
+
+body {
+    background: var(--page-background);
+}
+
+.navbar-brand {
+    font-weight: 600;
+}
+
+.nav-tabs .nav-link {
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+.relay-set-card {
+    border-color: var(--relay-border);
+}
+
+.relay-set-card .card-header {
+    background: #f8f9fa;
+}
+
+.relay-control {
+    min-width: 180px;
+}
+
+.relay-number {
+    display: inline-block;
+    min-width: 2.4rem;
+    font-weight: 700;
+    color: #0d6efd;
+}
+
+.relay-title {
+    font-weight: 500;
+}
+
+.set-scheduler {
+    background: #fbfcfe;
+    margin: 0 -1rem -1rem;
+    padding: 1rem;
+    border-radius:
+        0 0
+        var(--bs-card-inner-border-radius)
+        var(--bs-card-inner-border-radius);
+}
+
+.weekday-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.6rem;
+}
+
+.weekday-check {
+    margin-right: 0;
+}
+
+.controller-state-section {
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--relay-border);
+}
+
+.controller-state-applications {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(360px, 1fr)
+    );
+    align-items: start;
+    gap: 1.35rem;
+}
+
+.controller-state-application-card {
+    border-color: #cfd8e3;
+    box-shadow: 0 0.125rem 0.35rem rgba(0, 0, 0, 0.05);
+}
+
+.controller-state-application-header {
+    padding: 0.7rem 1rem;
+    border-bottom: 2px solid #0d6efd;
+    background: #f8fbff;
+    color: #0d6efd;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+/*
+ * Each application owns one row.
+ * Its sets remain beside each other and are separated visually.
+ */
+.controller-state-sets-row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1.25rem;
+}
+
+/*
+ * Each set starts on its own line inside the application card.
+ * The relays belonging to that set remain on a single horizontal line.
+ */
+.controller-state-set-group {
+    width: 100%;
+}
+
+.controller-state-set-title {
+    margin-bottom: 0.55rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #495057;
+}
+
+.controller-state-set-indicators {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.55rem;
+    overflow-x: auto;
+    padding-bottom: 0.15rem;
+}
+
+.controller-state-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 42px;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--relay-border);
+    border-left-width: 5px;
+    border-radius: 0.5rem;
+    background: white;
+}
+
+.controller-state-number {
+    font-weight: 700;
+}
+
+.controller-state-value {
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.controller-state-item.state-off {
+    border-left-color: var(--relay-off);
+}
+
+.controller-state-item.state-off
+.controller-state-value {
+    color: var(--relay-off);
+}
+
+.controller-state-item.state-on {
+    border-color: #a3cfbb;
+    border-left-color: var(--relay-on);
+    background: #d1e7dd;
+}
+
+.controller-state-item.state-on
+.controller-state-value {
+    color: var(--relay-on);
+}
+
+@media (max-width: 576px) {
+    .relay-control {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .controller-state-grid {
+        grid-template-columns:
+            repeat(4, minmax(0, 1fr));
+    }
+}
+
+
+#scheduler-start-button,
+#scheduler-stop-button {
+    min-width: 150px;
+}
+
+@media (max-width: 576px) {
+    #scheduler-start-button,
+    #scheduler-stop-button,
+    #all-relays-off-button {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+}
+
+
+.all-relays-off-button {
+    margin-left: 1.75rem;
+}
+
+@media (max-width: 576px) {
+    .all-relays-off-button {
+        margin-left: 0;
+    }
+
+    .controller-state-set-group {
+        min-width: 100%;
+    }
+
+    .controller-state-set-indicators {
+        flex-wrap: wrap;
+    }
+}
+
+
+@media (max-width: 420px) {
+    .controller-state-applications {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
